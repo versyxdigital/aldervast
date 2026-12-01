@@ -93,7 +93,7 @@ sudo ufw status</code></pre>
 sudo systemctl daemon-reload
 sudo systemctl enable --now aldervast
 journalctl -u aldervast -f</code></pre>
-    <p>You should see <code>ALDERVAST SERVER READY</code>, then a status line every 30 seconds (Ctrl+C leaves the viewer; the server keeps running). The service starts the server like this:</p>
+    <p>You should see <code>ALDERVAST SERVER READY</code>, then a status line every 30 seconds (Ctrl+C leaves the viewer; the server keeps running). Since 1.14.124 the status line ends with <code>tick_max_own=</code> and <code>slow_ticks=</code>: the longest tick's own time on the processor, beside <code>tick_max</code> by the wall clock (a long <code>tick_max</code> with a short <code>tick_max_own</code> was the machine, not the game), and how many slow ticks there have been. Each slow tick is written to the server's log with what it was spent on; <code>--slow-tick-ms=N</code> at the end of the <code>ExecStart</code> line sets how slow counts (25 ms if not given). The service starts the server like this:</p>
     <pre class="code"><code>[Unit]
 Description=Aldervast dedicated server
 After=network-online.target
@@ -172,7 +172,7 @@ chmod +x ~/update-aldervast-server</code></pre>
     <div class="cols">
       <div>
         <a class="brand" href="index.html"><i class="mark" aria-hidden="true"></i><span>ALDERVAST</span></a>
-        <p class="mt">An original fantasy online role-playing game, built in Godot 4.7. Current release 1.14.123. All names, places and stories here belong to Aldervast; no content comes from any other game.</p>
+        <p class="mt">An original fantasy online role-playing game, built in Godot 4.7. Current release 1.14.124. All names, places and stories here belong to Aldervast; no content comes from any other game.</p>
       </div>
       <div><h4>Explore</h4><ul><li><a href="world.html">The World</a></li><li><a href="heroes.html">Heroes</a></li><li><a href="play.html">How it plays</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="download.html">Download</a></li><li><a href="servers.html">Online servers</a></li><li><a href="planner.html">Build planner</a></li></ul></div>
       <div><h4>Wiki</h4><ul><li><a href="wiki/index.html">All topics</a></li><li><a href="wiki/regions.html">Regions</a></li><li><a href="wiki/skills.html">Skills</a></li><li><a href="wiki/bosses.html">Bosses</a></li></ul></div>
