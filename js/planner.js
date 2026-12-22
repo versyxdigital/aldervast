@@ -435,7 +435,7 @@
     box.appendChild(h("div", { class: "pl-tip-name " + RCLS[it.rarity] }, it.rarity === 2 ? (it.name || "Rare " + b.name) : itemName(it)));
     if (it.rarity >= 2) box.appendChild(h("div", { class: "pl-tip-base " + RCLS[it.rarity] }, b.name));
     box.appendChild(h("div", { class: "pl-tip-class" }, classLabel(b.class) + (it.quality ? "   Quality +" + it.quality + "%" : "")));
-    var ws = E.weaponStats(it);
+    var ws = E.strikes(it) ? E.weaponStats(it) : null;
     if (ws) {
       Object.keys(ws.damage).forEach(function (t) { box.appendChild(h("div", { class: "pl-tip-prop" }, cap(t) + " Damage: " + Math.trunc(ws.damage[t][0]) + "-" + Math.trunc(ws.damage[t][1]))); });
       box.appendChild(h("div", { class: "pl-tip-prop" }, "Attacks per Second: " + ws.aps.toFixed(2) + "   Critical: " + ws.crit.toFixed(2) + "%"));
@@ -495,8 +495,8 @@
     var ms = socketCap(it);
     if (it.sockets.length > ms) { it.sockets.length = ms; it.gems.length = ms; }
     var tags = E.itemTags(it);
-    if (it.crafted && !I.imbues[it.crafted.id].tags.some(function (t) { return tags.indexOf(t) >= 0; })) delete it.crafted;
-    if (it.woven && !I.weaves[it.woven.id].tags.some(function (t) { return tags.indexOf(t) >= 0; })) delete it.woven;
+    if (it.crafted && !E.craftFits(I.imbues[it.crafted.id], tags)) delete it.crafted;
+    if (it.woven && !E.craftFits(I.weaves[it.woven.id], tags)) delete it.woven;
     if (!hasQuality(it)) it.quality = 0;
   }
   function hasQuality(it) { var t = E.base(it).tags || []; return t.indexOf("weapon") >= 0 || t.indexOf("armour") >= 0; }
@@ -817,10 +817,10 @@
   }
   function craftingCard(it) {
     var tags = E.itemTags(it), cg = h("div", { class: "pl-fields" });
-    var ims = D.imbues.filter(function (im) { return im.tags.some(function (t) { return tags.indexOf(t) >= 0; }); });
+    var ims = D.imbues.filter(function (im) { return E.craftFits(im, tags); });
     cg.appendChild(field("Imbue (Enchanting)", select([["", "None"]].concat(ims.map(function (im) { return [im.id, im.name + ": " + E.describeAll(im.mods.map(function (m) { return E.fromDict(m); })).join(", ") + " (Enchanting " + im.prof + ")"]; })),
       it.crafted ? it.crafted.id : "", function (v) { if (v) it.crafted = { id: v, mods: I.imbues[v].mods }; else delete it.crafted; changed(); })));
-    var wvs = D.weaves.filter(function (w) { return w.tags.some(function (t) { return tags.indexOf(t) >= 0; }); });
+    var wvs = D.weaves.filter(function (w) { return E.craftFits(w, tags); });
     cg.appendChild(field("Weave (Warp Thread)", select([["", "None"]].concat(wvs.map(function (w) { return [w.id, w.name + ": " + E.describeAll(w.mods.map(function (m) { return E.fromDict(m); })).join(", ")]; })),
       it.woven ? it.woven.id : "", function (v) { if (v) it.woven = { id: v, mods: I.weaves[v].mods }; else delete it.woven; changed(); })));
     var co = it.corrupt_mods ? D.corrupt.findIndex(function (c) { return JSON.stringify(c) === JSON.stringify(it.corrupt_mods[0]); }) : (it.corrupted ? -1 : -2);

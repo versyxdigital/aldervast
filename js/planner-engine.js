@@ -128,6 +128,21 @@
     var crit = Number(b.crit) * (1 + localSum(mods, "local_crit", 1) / 100);
     return { damage: dmg, aps: snapped(aps, 0.01), crit: snapped(crit, 0.01) };
   }
+  // whether blows or bolts are struck with it: nothing is with a wand (Items.strikes, 1.14.168)
+  function strikes(item) { var b = base(item); return !!b.phys && String(b.class || "") !== "wand"; }
+  // two weapons strike by turns: the mean of the two (SkillResolver.both, 1.14.168)
+  var TWO_WEAPONS = 0.85;
+  function both(a, b) {
+    if (!b) return a;
+    var dmg = {};
+    [a, b].forEach(function (w) { for (var t in w.damage) { var r = dmg[t] || (dmg[t] = [0, 0]); r[0] += Number(w.damage[t][0]) * 0.5; r[1] += Number(w.damage[t][1]) * 0.5; } });
+    return { damage: dmg, aps: (a.aps + b.aps) * 0.5, crit: (a.crit + b.crit) * 0.5 };
+  }
+  // whether an imbue or a weave is for a piece of these tags (Crafting._takes): a wand is offered none that moves its own numbers
+  function craftFits(im, tags) {
+    if (tags.indexOf("wand") >= 0 && (im.mods || []).some(function (m) { return String(m.stat).indexOf("local_") === 0; })) return false;
+    return im.tags.some(function (t) { return tags.indexOf(t) >= 0; });
+  }
   function defenseStats(item) {
     var b = base(item), d = b.defense || {}, out = {};
     var keys = Object.keys(d);
@@ -202,11 +217,18 @@
     if (oh) { var ot = base(oh).tags || []; if (ot.indexOf("shield") >= 0) out.push("shield"); else if (ot.indexOf("weapon") >= 0) out.push("dual_wield"); }
     return out;
   }
+  // a blow struck by hand asks for anything but a crossbow or a wand in the main hand (CharacterSheet.is_blow, 1.14.168)
+  var MELEE = "melee weapon";
+  function isBlow(sk) { return !!sk.weapon && (sk.tags || []).indexOf("melee") >= 0 && String(sk.kind || "") !== "movement"; }
   function missingWeapon(ch, sk) {
-    var req = sk.requires || [];
+    var req = (sk.requires || []).map(String);
+    if (isBlow(sk)) req.push(MELEE);
     if (!req.length) return "";
     var wt = weaponTags(ch);
-    for (var i = 0; i < req.length; i++) if (wt.indexOf(String(req[i])) < 0) return String(req[i]);
+    for (var i = 0; i < req.length; i++) {
+      if (req[i] === MELEE) { if (wt.indexOf("crossbow") >= 0 || wt.indexOf("wand") >= 0) return MELEE; }
+      else if (wt.indexOf(req[i]) < 0) return req[i];
+    }
     return "";
   }
   function build(ch) {
@@ -241,6 +263,9 @@
     var attrs = { str: s.value("str"), dex: s.value("dex"), int: s.value("int") };
     s.add(mod("life", 0, Math.floor(attrs.str * 0.5), [], "", "attr"));
     s.add(mod("damage", 1, Math.floor(attrs.str / 5), ["melee", "physical"], "", "attr"));
+    s.add(mod("damage", 1, Math.floor(attrs.dex / 5), ["attack", "projectile"], "", "attr"));
+    s.add(mod("damage", 1, Math.floor(attrs.dex / 5), ["trap"], "", "attr"));
+    s.add(mod("damage", 1, Math.floor(attrs.int / 5), ["spell"], "", "attr"));
     s.add(mod("accuracy", 0, attrs.dex * 2, [], "", "attr"));
     s.add(mod("evasion", 1, Math.floor(attrs.dex / 5), [], "", "attr"));
     s.add(mod("mana", 0, Math.floor(attrs.int * 0.5), [], "", "attr"));
@@ -409,12 +434,14 @@
     var baseD = {}, crit = Number(sk.crit == null ? 5 : sk.crit), useTime = Number(sk.cast_time == null ? 0.8 : sk.cast_time);
     if (usesWeapon) {
       var mh = (ch.equipment || {}).main_hand, ws = mh ? weaponStats(mh) : null;
+      var two = wtags.indexOf("dual_wield") >= 0 && strikes(ch.equipment.off_hand);
+      if (ws && two) ws = both(ws, weaponStats(ch.equipment.off_hand));
       var pct = (Number(sk.weapon_pct == null ? 100 : sk.weapon_pct) + Number(sk.weapon_growth == null ? 2 : sk.weapon_growth) * (level - 1)) / 100;
       if (!ws) { baseD = { physical: [2 * pct, 6 * pct] }; useTime = 1 / 1.2; }
       else {
         for (var t in ws.damage) baseD[t] = [ws.damage[t][0] * pct, ws.damage[t][1] * pct];
         crit = ws.crit; useTime = 1 / ws.aps;
-        if (wtags.indexOf("dual_wield") >= 0) useTime *= 0.85;
+        if (two) useTime *= TWO_WEAPONS;
       }
       useTime *= Number(sk.attack_time == null ? 1 : sk.attack_time);
     } else {
@@ -568,7 +595,7 @@
   }
 
   var API = { init: init, Stats: Stats, mod: mod, fromDict: fromDict, KIND: KIND, KIND_NAME: KIND_NAME, base: base, itemTags: itemTags, allMods: allMods,
-    globalMods: globalMods, affixMods: affixMods, weaponStats: weaponStats, defenseStats: defenseStats, itemDps: itemDps, requirements: requirements,
+    globalMods: globalMods, affixMods: affixMods, weaponStats: weaponStats, strikes: strikes, craftFits: craftFits, defenseStats: defenseStats, itemDps: itemDps, requirements: requirements,
     meets: meets, gemAttr: gemAttr, gemFits: gemFits, maxAffixes: maxAffixes, affixOptions: affixOptions, affixWeight: affixWeight, maxSocketsFor: maxSocketsFor,
     weaponTags: weaponTags, restConds: restConds, moveSpeed: moveSpeed, build: build, socketedSkills: socketedSkills, derived: derived, resolve: resolve, expectedHit: expectedHit, useSpeed: useSpeed,
     describe: describe, describeAll: describeAll, capitalize: capitalize, canAllocate: canAllocate, canRefund: canRefund, mended: mended, pathTo: pathTo,
