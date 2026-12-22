@@ -213,7 +213,7 @@
     var s = new Stats();
     var cls = IDX.classes[ch.class] || {}, anc = IDX.ancestries[ch.ancestry] || {};
     var lvl = ch.level || 1;
-    s.add(mod("life", 0, Number(cls.base_life == null ? 50 : cls.base_life) + 20 + 12 * (lvl - 1), [], "", "base"));
+    s.add(mod("life", 0, Number(cls.base_life == null ? 50 : cls.base_life) + 20 + Number(cls.life_per_level == null ? 12 : cls.life_per_level) * (lvl - 1), [], "", "base"));
     s.add(mod("mana", 0, Number(cls.base_mana == null ? 40 : cls.base_mana) + 6 * (lvl - 1), [], "", "base"));
     s.add(mod("evasion", 0, 20 + 3 * lvl, [], "", "base"));
     s.add(mod("accuracy", 0, 20 + 2 * lvl, [], "", "base"));
@@ -399,7 +399,7 @@
     var baseD = {}, crit = Number(sk.crit == null ? 5 : sk.crit), useTime = Number(sk.cast_time == null ? 0.8 : sk.cast_time);
     if (usesWeapon) {
       var mh = (ch.equipment || {}).main_hand, ws = mh ? weaponStats(mh) : null;
-      var pct = (Number(sk.weapon_pct == null ? 100 : sk.weapon_pct) + 2 * (level - 1)) / 100;
+      var pct = (Number(sk.weapon_pct == null ? 100 : sk.weapon_pct) + Number(sk.weapon_growth == null ? 2 : sk.weapon_growth) * (level - 1)) / 100;
       if (!ws) { baseD = { physical: [2 * pct, 6 * pct] }; useTime = 1 / 1.2; }
       else {
         for (var t in ws.damage) baseD[t] = [ws.damage[t][0] * pct, ws.damage[t][1] * pct];
