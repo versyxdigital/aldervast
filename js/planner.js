@@ -844,7 +844,8 @@
       var alts = String(req[r]).split("|");
       if (!alts.some(function (x) { return tags.indexOf(x) >= 0 || kind === x; })) return "only modifies " + alts.join(" or ").replace(/_/g, " ") + " skills";
     }
-    var ex = (sup.excludes || []).find(function (x) { return tags.indexOf(x) >= 0 || kind === x; });
+    var ex = (sup.excludes || []).find(function (x) { return tags.indexOf(x) >= 0 || kind === x || (I.skills[s.id] || {})[x] === true; });
+    if (ex === "pierce_all") return "doesn't work on skills that go through every enemy";
     return ex ? "doesn't work on " + ex.replace(/_/g, " ") + " skills" : "";
   }
   function socketEditor(it, slot, ctx) {
@@ -1021,6 +1022,15 @@
       if (s.pierce > 0) rows.push(["Pierces", s.pierce]);
       if (s.chain > 0) rows.push(["Chains", s.chain]);
       if (s.repeat > 1) rows.push(["Repeats", s.repeat]);
+      var sk = I.skills[s.id] || {};
+      if (sk.pierce_all && !sk.no_hit) rows.push(["Passes through", "every enemy"]);
+      if (sk.pulse && sk.pulse.interval) rows.push(["Zaps", "every enemy within " + num1(sk.pulse.radius * s.area_mult) + " m, every " + num2(sk.pulse.interval) + " s"]);
+      if (sk.explode_pct) rows.push(["Bursts", "for " + num(sk.explode_pct) + "% of its damage"]);
+      if (sk.payload_projectiles) rows.push(["Bolts as it bursts", sk.payload_projectiles + Math.max(0, s.count - 1)]);
+      if (sk.low_life_more) rows.push(["Enemies under 35% life", num(sk.low_life_more) + "% more damage"]);
+      if (sk.block_more) rows.push(["From your block", "1% more damage for each 1%"]);
+      if (sk.heal_per_hit_pct) rows.push(["Mends", num1(sk.heal_per_hit_pct) + "% of your life for each enemy hit"]);
+      if (sk.leech_pct) rows.push(["Heals you", num1(sk.leech_pct) + "% of the damage"]);
       if (Math.abs(s.area_mult - 1) > 0.001) rows.push(["Area", (s.area_mult >= 1 ? "+" : "") + Math.round((s.area_mult - 1) * 100) + "% radius" + (s.radius ? " (" + num1(s.radius) + " m)" : "")]);
       else if (s.radius) rows.push(["Radius", num1(s.radius) + " m"]);
       if (s.duration) rows.push(["Duration", num2(s.duration) + " s"]);
@@ -1037,7 +1047,7 @@
       card.appendChild(h("p", { class: "pl-desc" }, (I.skills[s.id] || {}).desc || ""));
       box.appendChild(card);
     });
-    box.appendChild(h("p", { class: "pl-note" }, "Damage per second is the average hit over the use time, as the game's character window works it out: burning, bleeding, poison, extra projectiles and repeats come on top. " +
+    box.appendChild(h("p", { class: "pl-note" }, "Damage per second is the average hit over the use time, as the game's character window works it out: burning, bleeding, poison, extra projectiles, repeats, bursts and block come on top, and Storm Orb's figure is one zap for each cast. " +
       (sit ? "The second figure is with the situation from the Character tab." : "Set a situation on the Character tab to see conditional bonuses.")));
     return box;
   }

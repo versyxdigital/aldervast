@@ -361,7 +361,7 @@
       var ok = String(req[i]).split("|").some(function (alt) { return tags.indexOf(alt) >= 0 || skill.kind === alt; });
       if (!ok) return false;
     }
-    return !(sup.excludes || []).some(function (ex) { return tags.indexOf(ex) >= 0 || skill.kind === ex; });
+    return !(sup.excludes || []).some(function (ex) { return tags.indexOf(ex) >= 0 || skill.kind === ex || skill[ex] === true; });
   }
   function runeRatio(s, bs, stat, tags) { return clamp(s.mult(stat, tags) / Math.max(0.01, bs.mult(stat, tags)), 0.2, 5.0); }
   // c: the situation for the planner's own figures ({} for the game's); live: the hero's state for its use speed
@@ -406,6 +406,7 @@
         crit = ws.crit; useTime = 1 / ws.aps;
         if (wtags.indexOf("dual_wield") >= 0) useTime *= 0.85;
       }
+      useTime *= Number(sk.attack_time == null ? 1 : sk.attack_time);
     } else {
       var growth = Math.pow(Number(sk.growth == null ? 1.1 : sk.growth), level - 1);
       for (var t2 in (sk.base || {})) baseD[t2] = [sk.base[t2][0] * growth, sk.base[t2][1] * growth];
