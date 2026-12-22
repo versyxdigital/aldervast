@@ -53,6 +53,7 @@
     return s;
   }
   function field(label, control, note) { return h("label", { class: "pl-field" }, h("span", { class: "pl-label" }, label), control, note ? h("small", { class: "pl-note" }, note) : null); }
+  function baseIcon(id) { return icon((I.bases[id] || {}).ico || id); }
   function icon(path, cls) { var i = h("img", { src: ROOT + "assets/icons/" + path + ".webp", alt: "", class: cls || "pl-ico", loading: "lazy" }); i.onerror = function () { this.style.visibility = "hidden"; }; return i; }
   function flash(text) {
     var m = document.getElementById("pl-msg");
@@ -518,7 +519,7 @@
       var it = S.eq[sl[0]], warn = ctx.warn.some(function (w) { return w[0] === sl[0]; });
       doll.appendChild(h("button", { class: "pl-slot" + (openSlot === sl[0] ? " on" : "") + (warn ? " warn" : ""), "aria-current": openSlot === sl[0] ? "true" : null,
         onclick: function () { openSlot = sl[0]; tab = "gear"; picker = null; render(); } },
-        it ? icon(it.base) : h("span", { class: "pl-ico pl-empty-ico" }),
+        it ? baseIcon(it.base) : h("span", { class: "pl-ico pl-empty-ico" }),
         h("span", { class: "pl-slot-txt" }, h("span", { class: "pl-slot-name" }, sl[1]),
           it ? h("span", { class: "pl-slot-item " + RCLS[it.rarity] }, itemName(it)) : h("span", { class: "pl-slot-item muted" }, "Empty"),
           it ? h("span", { class: "pl-slot-meta" }, (it.starter ? "Starting gear" : RARITY[it.rarity] + " · item level " + it.ilvl),
@@ -547,7 +548,7 @@
       if (!hits.length) { list.appendChild(h("p", { class: "pl-note" }, "Nothing by that name.")); return; }
       hits.slice(0, 12).forEach(function (e) {
         list.appendChild(h("button", { class: "pl-find-hit", role: "option", onclick: function () { wear(e); } },
-          icon(e.base), h("span", null, h("span", { class: "pl-find-name " + e.cls }, e.name), h("span", { class: "pl-find-sub" }, e.sub))));
+          baseIcon(e.base), h("span", null, h("span", { class: "pl-find-name " + e.cls }, e.name), h("span", { class: "pl-find-sub" }, e.sub))));
       });
       if (hits.length > 12) list.appendChild(h("p", { class: "pl-note" }, (hits.length - 12) + " more: keep typing to narrow it down."));
     }
@@ -838,14 +839,17 @@
   function colourOf(g) { return ATTR_COLOUR[E.gemAttr(g)] || "w"; }
   function skillAt(ctx, slot, i) { return ctx.skills.find(function (x) { return x.e.slot === slot && x.e.index === i; }); }
   function whyNot(sup, s) {
-    var tags = (s && s.tags) || [], kind = (I.skills[s.id] || {}).kind;
+    var tags = (s && s.tags) || [], sk = I.skills[s.id] || {}, kind = sk.kind;
+    var LACKS = { damage: "only works on skills that strike", cooldown: "only works on skills with a cooldown", mana: "only works on skills that cost mana", poisons: "only works on skills of physical or chaos damage" };
     var req = sup.requires || [];
     for (var r = 0; r < req.length; r++) {
       var alts = String(req[r]).split("|");
+      if (LACKS[alts[0]]) { if (!E.hasPart(sk, alts[0])) return LACKS[alts[0]]; continue; }
       if (!alts.some(function (x) { return tags.indexOf(x) >= 0 || kind === x; })) return "only modifies " + alts.join(" or ").replace(/_/g, " ") + " skills";
     }
     var ex = (sup.excludes || []).find(function (x) { return tags.indexOf(x) >= 0 || kind === x || (I.skills[s.id] || {})[x] === true; });
     if (ex === "pierce_all") return "doesn't work on skills that go through every enemy";
+    if (ex === "area_target") return "doesn't work on skills that fall on a spot";
     return ex ? "doesn't work on " + ex.replace(/_/g, " ") + " skills" : "";
   }
   function socketEditor(it, slot, ctx) {
@@ -1021,7 +1025,9 @@
       if (s.count > 1) rows.push(["Projectiles", s.count]);
       if (s.pierce > 0) rows.push(["Pierces", s.pierce]);
       if (s.chain > 0) rows.push(["Chains", s.chain]);
-      if (s.repeat > 1) rows.push(["Repeats", s.repeat]);
+      var own = Math.min(s.repeat, s.repeat_full), more = s.repeat - own;
+      if (own > 1) rows.push(["Strikes", own]);
+      if (more > 0) rows.push(["Repeats", (more === 1 ? "once more" : more + " times more") + " for " + num(s.repeat_pct) + "% of the damage"]);
       var sk = I.skills[s.id] || {};
       if (sk.pierce_all && !sk.no_hit) rows.push(["Passes through", "every enemy"]);
       if (sk.pulse && sk.pulse.interval) rows.push(["Zaps", "every enemy within " + num1(sk.pulse.radius * s.area_mult) + " m, every " + num2(sk.pulse.interval) + " s"]);

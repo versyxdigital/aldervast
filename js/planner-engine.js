@@ -355,10 +355,19 @@
   }
 
   // ---- SkillResolver
+  // what a rune asks of a skill that no tag says (SkillResolver._has_part, 1.14.165)
+  function hasPart(sk, part) {
+    var b = sk.base || {};
+    if (part === "damage") return !!sk.weapon || sk.base != null || sk.payload != null;
+    if (part === "cooldown") return Number(sk.cooldown || 0) > 0;
+    if (part === "mana") return Number(sk.mana || 0) > 0;
+    if (part === "poisons") return !!sk.weapon || b.chaos != null || b.physical != null;
+    return false;
+  }
   function supportApplies(sup, skill, tags) {
     var req = sup.requires || [];
     for (var i = 0; i < req.length; i++) {
-      var ok = String(req[i]).split("|").some(function (alt) { return tags.indexOf(alt) >= 0 || skill.kind === alt; });
+      var ok = String(req[i]).split("|").some(function (alt) { return tags.indexOf(alt) >= 0 || skill.kind === alt || hasPart(skill, alt); });
       if (!ok) return false;
     }
     return !(sup.excludes || []).some(function (ex) { return tags.indexOf(ex) >= 0 || skill.kind === ex || skill[ex] === true; });
@@ -372,8 +381,8 @@
     if (!sk) return null;
     var bs = sheet.stats, s = bs.copy();
     var tags = (sk.tags || []).slice(), wtags = weaponTags(ch), usesWeapon = !!sk.weapon;
-    wtags.forEach(function (t) { if ((usesWeapon || t === "shield" || t === "dual_wield") && tags.indexOf(t) < 0) tags.push(t); });
-    var costMult = 1, transform = "", applied = [], skipped = [];
+    wtags.forEach(function (t) { if ((usesWeapon || ["shield", "dual_wield", "wand", "staff"].indexOf(t) >= 0) && tags.indexOf(t) < 0) tags.push(t); });
+    var costMult = 1, transform = "", repeatPct = 100, applied = [], skipped = [];
     (entry.supports || []).forEach(function (sg) {
       var sup = IDX.supports[sg.gem];
       if (!sup) return;
@@ -388,6 +397,7 @@
         s.add(m);
       });
       if (sup.transform) transform = String(sup.transform);
+      if (sup.repeat_pct != null) repeatPct = Number(sup.repeat_pct);
     });
     if (transform === "trap" && tags.indexOf("trap") < 0) tags.push("trap");
     if (transform === "totem" && tags.indexOf("totem") < 0) tags.push("totem");
@@ -418,10 +428,11 @@
     var snap = { id: sk.id, name: sk.name, kind: sk.kind, level: level, tags: tags, supports: applied, skipped: skipped, transform: transform,
       base: baseD, crit: crit, effectiveness: eff, support_speed: supSpeed, use_time_base: useTime,
       mana_cost: roundf(manaBase * s.mult("mana_cost", tags)),
-      cooldown: Number(sk.cooldown || 0) / runeRatio(s, bs, "cooldown_recovery", tags),
+      cooldown: Number(sk.cooldown || 0) / clamp(s.mult("cooldown_recovery", tags) / Math.max(0.01, bs.mult("cooldown_recovery", [])), 0.2, 5.0),
       count: (sk.count == null ? 1 : sk.count) + trunc(s.value("projectile_count", tags)),
       pierce: (sk.pierce || 0) + trunc(s.value("pierce", tags)), chain: (sk.chain || 0) + trunc(s.value("chain", tags)),
       repeat: (sk.repeat == null ? 1 : sk.repeat) + trunc(s.value("repeat", tags)),
+      repeat_full: (sk.repeat == null ? 1 : sk.repeat) + trunc(bs.value("repeat", tags)), repeat_pct: repeatPct,
       area_mult: Math.sqrt(Math.max(0.1, s.mult("area", tags))), stats: s };
     if (sk.radius != null) snap.radius = sk.radius * snap.area_mult;
     if (sk.duration != null) snap.duration = sk.duration * s.mult("duration", tags);
@@ -446,7 +457,9 @@
   var NAMES = {"life":"maximum Life","mana":"maximum Mana","ward":"maximum Ward","armor":"Armour","evasion":"Evasion Rating","str":"Strength","dex":"Dexterity","int":"Intelligence","damage":"Damage","attack_speed":"Attack Speed","cast_speed":"Cast Speed","crit_chance":"Critical Strike Chance","crit_multi":"Critical Strike Multiplier","accuracy":"Accuracy Rating","projectile_speed":"Projectile Speed","projectile_count":"additional Projectiles","pierce":"additional Pierces","chain":"additional Chains","area":"Area of Effect","duration":"Skill Effect Duration","cooldown_recovery":"Cooldown Recovery Rate","mana_cost":"Mana Cost of Skills","move_speed":"Movement Speed","res_fire":"Fire Resistance","res_cold":"Cold Resistance","res_lightning":"Lightning Resistance","res_chaos":"Chaos Resistance","res_elemental":"all Elemental Resistances","max_res_fire":"maximum Fire Resistance","max_res_cold":"maximum Cold Resistance","max_res_lightning":"maximum Lightning Resistance","life_regen":"Life Regenerated per second","life_regen_pct":"of Life Regenerated per second","mana_regen":"Mana Regeneration Rate","ward_recharge":"Ward Recharge Rate","block":"Chance to Block Attack Damage","spell_block":"Chance to Block Spell Damage","dodge":"Chance to Dodge Hits","phys_reduction":"additional Physical Damage Reduction","damage_taken":"Damage taken","life_leech":"of Damage Leeched as Life","mana_leech":"of Damage Leeched as Mana","life_on_hit":"Life gained for each Enemy hit","life_on_kill":"Life gained on Kill","mana_on_kill":"Mana gained on Kill","ignite_chance":"chance to Ignite","bleed_chance":"chance to cause Bleeding","poison_chance":"chance to Poison","freeze_chance":"chance to Freeze","shock_chance":"chance to Shock","ailment_duration":"Duration of Ailments","ailment_avoid":"chance to Avoid Ailments and Stuns","minion_life":"Minion maximum Life","minion_count":"maximum number of Minions","minion_speed":"Minion Movement Speed","totem_life":"Totem Life","totem_limit":"additional Totem allowed","trap_limit":"additional Trap allowed","aura_effect":"effect of Auras from your Skills","curse_effect":"effect of your Curses","buff_effect":"effect of Buffs","bulwark_on_kill":"chance to gain a Bulwark Charge on Kill","fervor_on_kill":"chance to gain a Fervor Charge on Kill","insight_on_crit":"chance to gain an Insight Charge on Critical Strike","max_bulwark":"maximum Bulwark Charges","max_fervor":"maximum Fervor Charges","max_insight":"maximum Insight Charges","skill_level":"to Level of Skill Glyphs","item_rarity":"Rarity of Items found","item_quantity":"Quantity of Items found","xp_gain":"Experience gained","healing_received":"Healing received","stun_bonus":"Stun Duration on enemies","action_speed":"Action Speed","repeat":"additional repeats","dot_taken":"Damage over Time taken","pen_fire":"Fire Penetration","pen_cold":"Cold Penetration","pen_lightning":"Lightning Penetration","pen_chaos":"Chaos Penetration","ward_delay":"Ward Recharge Delay","local_armor":"Armour","local_evasion":"Evasion Rating","local_ward":"Ward","local_phys":"Physical Damage","local_aps":"Attack Speed","local_crit":"Critical Strike Chance","mana_regen_flat":"Mana Regenerated per second"};
   var PERCENT_FLAT = ["block","spell_block","dodge","phys_reduction","life_leech","mana_leech","ignite_chance","bleed_chance","poison_chance","freeze_chance","shock_chance","ailment_avoid","bulwark_on_kill","fervor_on_kill","insight_on_crit","res_fire","res_cold","res_lightning","res_chaos","res_elemental","max_res_fire","max_res_cold","max_res_lightning","life_regen_pct","crit_multi","pen_fire","pen_cold","pen_lightning","pen_chaos","crit_chance"];
   var TAG_WORDS = {"fire":"Fire","cold":"Cold","lightning":"Lightning","chaos":"Chaos","physical":"Physical","elemental":"Elemental","spell":"Spell","attack":"Attack","melee":"Melee","projectile":"Projectile","area":"Area","minion":"Minion","dot":"over Time","trap":"Trap","totem":"Totem","warcry":"Warcry","curse":"Curse","aura":"Aura","axe":"with Axes","sword":"with Swords","mace":"with Maces","dagger":"with Daggers","wand":"with Wands","staff":"with Staves","crossbow":"with Crossbows","two_hand":"with Two Handed Weapons","one_hand":"with One Handed Weapons","dual_wield":"while Dual Wielding","shield":"while holding a Shield"};
-  var COND_WORDS = {"full_life":"while on Full Life","low_life":"while on Low Life","stationary":"while Stationary","moving":"while Moving","killed_recently":"if you've Killed Recently","crit_recently":"if you've Crit Recently","target_low_life":"against enemies on Low Life","has_ward":"while you have Ward","has_fervor":"while you have a Fervor Charge"};
+  var COND_WORDS = {"full_life":"while on Full Life","low_life":"while on Low Life","stationary":"while Stationary","moving":"while Moving","killed_recently":"if you've Killed Recently","crit_recently":"if you've Crit Recently","target_low_life":"against enemies on Low Life","damaged_recently":"if you've been Hurt Recently","has_ward":"while you have Ward","has_fervor":"while you have a Fervor Charge"};
+  var TAGGED = {"skill_level":"to Level of %s Skill Glyphs","life_leech":"of %s Damage Leeched as Life","mana_leech":"of %s Damage Leeched as Mana","buff_effect":"effect of %s Buffs","life_on_hit":"Life gained for each Enemy hit by %ss","bleed_chance":"chance to cause Bleeding with %ss","repeat":"additional repeats of %ss","duration":"%s Duration"};
+  var CHARGE_WORDS = {"bulwark":"4% less Physical Damage taken","fervor":"4% more Attack and Cast Speed","insight":"4% more Spell Damage"};
   var FLAG_WORDS = {"cannot_be_stunned":"Cannot be Stunned","cost_life":"Skills cost Life instead of Mana","fork":"Projectiles Fork","immune_chilled":"Cannot be Chilled","immune_frozen":"Cannot be Frozen","no_life_regen":"You cannot Regenerate Life"};
   // Godot's String.capitalize(): words split at "_", spaces and case changes, each capitalised
   function capitalize(s) {
@@ -471,8 +484,10 @@
     if (["damage", "attack_speed", "cast_speed", "crit_chance", "crit_multi"].indexOf(s) >= 0) {
       full = (tp[0] + " " + name).trim();
       if (tp[1] !== "") full += " " + tp[1];
-    } else if (tp[0] !== "" || tp[1] !== "") full = (tp[0] + " " + name + " " + tp[1]).trim();
+    } else if (TAGGED[s] && tp[0] !== "" && tp[1] === "") full = TAGGED[s].replace("%s", tp[0]);
+    else if (tp[0] !== "" || tp[1] !== "") full = (tp[0] + " " + name + " " + tp[1]).trim();
     var cond = m.cond !== "" ? " " + (COND_WORDS[m.cond] || m.cond.replace(/_/g, " ")) : "";
+    Object.keys(CHARGE_WORDS).forEach(function (ch) { if ([ch + "_on_kill", ch + "_on_crit", "max_" + ch].indexOf(s) >= 0) cond += " (each: " + CHARGE_WORDS[ch] + ")"; });
     var v = m.value, vs = numStr(v);
     if (m.kind === 0) {
       if (PERCENT_FLAT.indexOf(s) >= 0) return (v >= 0 ? "+" : "-") + vs + "% " + full + cond;
@@ -557,6 +572,6 @@
     meets: meets, gemAttr: gemAttr, gemFits: gemFits, maxAffixes: maxAffixes, affixOptions: affixOptions, affixWeight: affixWeight, maxSocketsFor: maxSocketsFor,
     weaponTags: weaponTags, restConds: restConds, moveSpeed: moveSpeed, build: build, socketedSkills: socketedSkills, derived: derived, resolve: resolve, expectedHit: expectedHit, useSpeed: useSpeed,
     describe: describe, describeAll: describeAll, capitalize: capitalize, canAllocate: canAllocate, canRefund: canRefund, mended: mended, pathTo: pathTo,
-    supportApplies: supportApplies, gemLevelReq: gemLevelReq, snapped: snapped, roundf: roundf, idx: function () { return IDX; }, data: function () { return D; } };
+    supportApplies: supportApplies, hasPart: hasPart, gemLevelReq: gemLevelReq, snapped: snapped, roundf: roundf, idx: function () { return IDX; }, data: function () { return D; } };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.AVPlan = API;
 })(this);
