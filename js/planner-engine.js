@@ -168,9 +168,7 @@
     if (item.kind === "gem") {
       var sk = IDX.skills[item.gem] || IDX.supports[item.gem] || {};
       var lvl = gemLevelReq(sk, item.level || 1);
-      var r = { level: Math.min(lvl, 60) };
-      r[sk.attr || "int"] = trunc(8 + lvl * 1.4);
-      return r;
+      return { level: Math.min(lvl, 60) };   // (1.14.169) its level is all a glyph asks
     }
     if (item.starter) return { level: 1 };
     var b = base(item);
