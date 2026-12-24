@@ -148,7 +148,7 @@
       function aff(list) { return (list || []).filter(function (a) { return I.affixes[a[0]]; }).map(function (a) { return { id: a[0], tier: Math.max(0, Math.min(I.affixes[a[0]].tiers.length - 1, a[1] | 0)), rolls: (a[2] || []).map(Number) }; }); }
       it.prefixes = aff(x.p); it.suffixes = aff(x.s);
       if (x.u && I.uniques[x.u]) { it.unique = x.u; it.unique_rolls = (x.ur || []).map(Number); it.name = I.uniques[x.u].name; }
-      if (x.set && I.sets[x.set]) { it.set = x.set; var pc = I.sets[x.set].pieces.find(function (p) { return p.base === it.base; }); it.name = pc ? pc.name : ""; }
+      if (x.set && I.sets[x.set]) { it.set = x.set; var pc = I.sets[x.set].pieces.find(function (p) { return p.base === it.base; }) || I.sets[x.set].pieces.find(function (p) { return E.laterMake(p.base, it.ilvl) === it.base; }); it.name = pc ? pc.name : ""; }
       if (x.im && I.imbues[x.im]) it.crafted = { id: x.im, mods: I.imbues[x.im].mods };
       if (x.wv && I.weaves[x.wv]) it.woven = { id: x.wv, mods: I.weaves[x.wv].mods };
       if (x.co != null && x.co >= 0 && D.corrupt[x.co]) { it.corrupted = true; it.corrupt_mods = [D.corrupt[x.co]]; }
@@ -461,7 +461,7 @@
     });
     if (it.unique) {
       var u = I.uniques[it.unique];
-      E.describeAll(u.mods.map(function (md, i) { var x = Object.assign({}, md); if (i < (it.unique_rolls || []).length) x.value = it.unique_rolls[i]; return E.fromDict(x); }))
+      E.describeAll(u.mods.map(function (md, i) { var x = Object.assign({}, md); if (i < (it.unique_rolls || []).length && !E.wholeLine(md)) x.value = it.unique_rolls[i]; return E.fromDict(x); }))
         .forEach(function (t) { box.appendChild(h("div", { class: "pl-tip-mod r-unique" }, t)); });
       (u.flag_text || []).forEach(function (t) { box.appendChild(h("div", { class: "pl-tip-flag" }, t)); });
       if (u.lore) box.appendChild(h("div", { class: "pl-tip-lore" }, u.lore));
@@ -487,7 +487,7 @@
   function socketCap(it) { var b = E.base(it); return S.free ? (b.max_sockets || 0) : E.maxSocketsFor(b, it.ilvl); }
   function fitAffixes(it) {
     // keep what can still roll on the piece; under the game's rules, tiers and sockets follow its item level
-    var mx = it.rarity === 4 ? 1 : E.maxAffixes(it.rarity);
+    var mx = E.maxAffixes(it.rarity);
     ["prefixes", "suffixes"].forEach(function (k) {
       it[k] = it[k].filter(function (e) { return I.affixes[e.id] && canRoll(I.affixes[e.id], it); }).slice(0, mx);
       if (!S.free) it[k].forEach(function (e) { var a = I.affixes[e.id]; if (a.tiers[e.tier].ilvl > it.ilvl) { e.tier = bestTier(a, it.ilvl); e.rolls = tierRolls(a.tiers[e.tier]); } });
@@ -595,7 +595,7 @@
     } else {
       var pcs = [];
       D.sets.forEach(function (st) { st.pieces.forEach(function (p) { if (basesFor(slot).some(function (x) { return x.id === p.base; })) pcs.push([st.id + "|" + p.base, p.name + " (" + st.name + ")"]); }); });
-      grid.appendChild(field("Set piece", select(pcs, it.set + "|" + it.base, function (v) { var p = v.split("|"); setSetPiece(it, p[0], p[1]); changed(); })));
+      grid.appendChild(field("Set piece", select(pcs, it.set + "|" + ownBase(it), function (v) { var p = v.split("|"); setSetPiece(it, p[0], p[1]); changed(); })));
     }
     var il = h("input", { id: "pl-ilvl", type: "number", min: "1", max: String(MAX_ILVL), value: it.ilvl, "aria-describedby": "pl-ilvl-hint",
       onchange: function () { setIlvl(it, Math.max(1, Math.min(MAX_ILVL, this.value | 0))); } });
@@ -633,8 +633,10 @@
   var TOP_ILVL = 60;
   function setIlvl(it, lv) {
     var old = it.ilvl, b = E.base(it), before = it.prefixes.concat(it.suffixes).map(function (e) { return { id: e.id, tier: e.tier, best: bestTier(I.affixes[e.id], old) }; }), socks = it.sockets.length;
-    it.ilvl = lv; unstarter(it); it.ilvl = lv; fitAffixes(it);
-    var notes = [], capA = E.maxSocketsFor(b, old), capB = E.maxSocketsFor(b, lv);
+    var wasBase = it.base, wasRolls = String(it.unique_rolls); it.ilvl = lv; unstarter(it); it.ilvl = lv; if (it.unique || it.set) remake(it); fitAffixes(it);
+    var notes = it.base !== wasBase ? ["found on a " + E.base(it).name] : [];
+    if (it.unique && String(it.unique_rolls) !== wasRolls) notes.push("its properties rolled anew for that level");
+    var capA = E.maxSocketsFor(b, old), capB = E.maxSocketsFor(b, lv);
     if (b.max_sockets && capB !== capA) notes.push(capB > capA ? "now up to " + capB + " sockets" : "sockets capped at " + capB + (it.sockets.length < socks ? " (" + (socks - it.sockets.length) + " taken off)" : ""));
     before.forEach(function (x) {
       var a = I.affixes[x.id], nb = bestTier(a, lv), e = it.prefixes.concat(it.suffixes).find(function (y) { return y.id === x.id; });
@@ -664,25 +666,33 @@
     if (keepSocks) { it.sockets = keepSocks.s; it.gems = keepSocks.g; }
     S.eq[slot] = it; fitAffixes(it); changed();
   }
+  // the base a set's piece was first made on, whatever a later make of it stands on
+  function ownBase(it) { var p = I.sets[it.set].pieces.find(function (x) { return x.name === it.name; }); return p ? p.base : it.base; }
   function setUnique(it, id) {
     var u = I.uniques[id];
-    it.base = u.base; it.rarity = 3; it.unique = id; it.name = u.name; it.prefixes = []; it.suffixes = []; delete it.set; unstarter(it);
-    it.unique_rolls = u.mods.map(function (md) { return +md.value; });
+    it.rarity = 3; it.unique = id; it.name = u.name; it.prefixes = []; it.suffixes = []; delete it.set; it.base = u.base; unstarter(it);
+    remake(it);
     fitAffixes(it);
+  }
+  // a unique or a set's piece as it is found at its item level (1.14.179)
+  function remake(it) {
+    if (it.unique) { var u = I.uniques[it.unique]; it.base = E.uniqueBase(u, it.ilvl);
+      it.unique_rolls = u.mods.map(function (md, i) { var v = E.uniqueLine(u, i, it.ilvl); return E.wholeLine(md) ? v : E.snapped(v, Math.abs(v) < 5 ? 0.1 : 1); }); }
+    else if (it.set) { var st = I.sets[it.set], own = ownBase(it), p = st.pieces.find(function (x) { return x.base === own; }); if (p) it.base = E.pieceBase(st, p, it.ilvl); }
   }
   function setSetPiece(it, sid, baseId) {
     var st = I.sets[sid], p = st.pieces.find(function (x) { return x.base === baseId; });
-    it.base = baseId; it.rarity = 4; it.set = sid; it.name = p.name; delete it.unique; delete it.unique_rolls; unstarter(it);
+    it.base = baseId; it.rarity = 4; it.set = sid; it.name = p.name; delete it.unique; delete it.unique_rolls; unstarter(it); remake(it);
     fitAffixes(it);
   }
 
   // ---- properties: a compact row each; choosing one is apart from tuning it
   function propsCard(it) {
-    var mx = it.rarity === 4 ? 1 : E.maxAffixes(it.rarity), box = h("div", { class: "pl-sec pl-props" });
+    var mx = E.maxAffixes(it.rarity), box = h("div", { class: "pl-sec pl-props" });
     var have = it.prefixes.length + it.suffixes.length;
     box.appendChild(h("div", { class: "pl-sec-head" }, h("h4", null, "Properties"), mx ? h("span", { class: "pl-sec-count" }, have + " of " + mx * 2) : null));
     if (!mx) { box.appendChild(h("p", { class: "pl-note" }, "A normal item has no properties. Make it magic (one prefix and one suffix) or rare (three of each).")); return box; }
-    if (it.rarity === 4) box.appendChild(h("p", { class: "pl-note" }, "A set piece drops as a magic item, so it can carry one prefix and one suffix."));
+    if (it.rarity === 4) box.appendChild(h("p", { class: "pl-note" }, "A set piece drops with four to six properties, as a rare item does (since 1.14.179)."));
     ["prefixes", "suffixes"].forEach(function (k) { it[k].forEach(function (e, i) { box.appendChild(propRow(it, k, i)); }); });
     var adds = h("div", { class: "pl-adds" });
     [["prefixes", "prefix"], ["suffixes", "suffix"]].forEach(function (p) {
@@ -799,11 +809,11 @@
   function uniqueCard(it) {
     var u = I.uniques[it.unique], box = h("div", { class: "pl-sec pl-props" });
     box.appendChild(h("div", { class: "pl-sec-head" }, h("h4", null, "Rolls"), h("span", { class: "pl-sec-count" }, "±15%")));
-    box.appendChild(h("p", { class: "pl-note" }, "A unique's properties roll within 15% either side of their listed value."));
+    box.appendChild(h("p", { class: "pl-note" }, E.uniqueLate(u, it.ilvl) ? "Found long after its own level (" + u.level + "), it is made for item level " + it.ilvl + ": each property is at least as strong as a rare item's best of that level, 15% either way." : "A unique's properties roll within 15% either side of their listed value."));
     u.mods.forEach(function (md, i) {
-      var v = +md.value, step = Math.abs(v) < 5 ? 0.1 : 1, lo = E.snapped(v * 0.85, step), hi = E.snapped(v * 1.15, step);
+      var v = E.uniqueLine(u, i, it.ilvl), step = Math.abs(v) < 5 ? 0.1 : 1, whole = E.wholeLine(md), lo = whole ? v : E.snapped(v * 0.85, step), hi = whole ? v : E.snapped(v * 1.15, step);
       if (lo > hi) { var t = lo; lo = hi; hi = t; }
-      var cur = i < it.unique_rolls.length ? it.unique_rolls[i] : v;
+      var cur = !whole && i < it.unique_rolls.length ? it.unique_rolls[i] : v;
       var row = h("div", { class: "pl-prop" }), text = h("span", { class: "pl-prop-text r-unique" }, E.describe(E.fromDict(Object.assign({}, md, { value: cur }))));
       row.appendChild(h("div", { class: "pl-prop-head" }, text));
       if (lo !== hi) row.appendChild(rollLine(it.uid + ":u" + i, "", lo, hi, step, cur,
@@ -1041,6 +1051,7 @@
       if (sk.block_more) rows.push(["From your block", "1% more damage for each 1%"]);
       if (sk.heal_per_hit_pct) rows.push(["Mends", num1(sk.heal_per_hit_pct) + "% of your life for each enemy hit"]);
       if (sk.leech_pct) rows.push(["Heals you", num1(sk.leech_pct) + "% of the damage"]);
+      s.lays.forEach(function (t) { var p = t.indexOf(": "); rows.push(p > 0 ? [t.slice(0, p), t.slice(p + 2)] : [t.indexOf("Mends") === 0 ? "Mends" : "Gives", t.replace(/^Mends /, "")]); });
       if (Math.abs(s.area_mult - 1) > 0.001) rows.push(["Area", (s.area_mult >= 1 ? "+" : "") + Math.round((s.area_mult - 1) * 100) + "% radius" + (s.radius ? " (" + num1(s.radius) + " m)" : "")]);
       else if (s.radius) rows.push(["Radius", num1(s.radius) + " m"]);
       if (s.duration) rows.push(["Duration", num2(s.duration) + " s"]);

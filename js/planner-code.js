@@ -86,8 +86,10 @@
   }
   function item(w, x, D, I) {
     var reg = D.reg;
-    w.n(3, x.r | 0);
-    if (x.r === 3) { w.eg(5, idx(reg, "uniques", x.u)); }
+    // 5 is a unique on another base than its own (one found late, 1.14.179); links made before never hold it
+    var later = x.r === 3 && I.uniques[x.u] && x.b !== I.uniques[x.u].base;
+    w.n(3, later ? 5 : x.r | 0);
+    if (x.r === 3) { w.eg(5, idx(reg, "uniques", x.u)); if (later) w.eg(7, idx(reg, "bases", x.b)); }
     else w.eg(7, idx(reg, "bases", x.b));
     if (x.r === 4) w.eg(4, idx(reg, "sets", x.set));
     w.n(7, Math.min(127, x.l | 0));
@@ -163,8 +165,9 @@
     return o;
   }
   function readItem(r, D, I) {
-    var reg = D.reg, x = { r: r.n(3) };
-    if (x.r === 3) { x.u = at(reg, "uniques", r.eg(5)); x.b = I.uniques[x.u] ? I.uniques[x.u].base : ""; }
+    var reg = D.reg, x = { r: r.n(3) }, later = x.r === 5;
+    if (later) x.r = 3;
+    if (x.r === 3) { x.u = at(reg, "uniques", r.eg(5)); x.b = I.uniques[x.u] ? I.uniques[x.u].base : ""; if (later) x.b = at(reg, "bases", r.eg(7)); }
     else x.b = at(reg, "bases", r.eg(7));
     if (x.r === 4) x.set = at(reg, "sets", r.eg(4));
     x.l = r.n(7); x.q = r.eg(0) * 5; if (r.bit()) x.st = 1;

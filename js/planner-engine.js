@@ -16,7 +16,7 @@
   function init(data) {
     D = data;
     IDX = { classes: byId(data.classes), ancestries: byId(data.ancestries), bases: byId(data.bases), affixes: byId(data.affixes),
-      uniques: byId(data.uniques), sets: byId(data.sets), skills: byId(data.skills), supports: byId(data.supports), specs: byId(data.specs),
+      uniques: byId(data.uniques), sets: byId(data.sets), skills: byId(data.skills), supports: byId(data.supports), specs: byId(data.specs), statuses: byId(data.statuses),
       imbues: byId(data.imbues), weaves: byId(data.weaves), nodes: data.tree.nodes, starts: data.tree.starts };
     return IDX;
   }
@@ -99,7 +99,7 @@
       var u = IDX.uniques[item.unique] || {}, rolls = item.unique_rolls || [];
       (u.mods || []).forEach(function (md, i) {
         var d = Object.assign({}, md);
-        if (i < rolls.length) d.value = rolls[i];
+        if (i < rolls.length && !wholeLine(md)) d.value = rolls[i];
         out.push(fromDict(d, src));
       });
       (u.flags || []).forEach(function (f) { out.push(mod("flag_" + f, 3, 1, [], "", src)); });
@@ -198,7 +198,34 @@
   function gemAttr(gem) { return gem.support ? supportAttr(gem.gem) : ((IDX.skills[gem.gem] || IDX.supports[gem.gem] || {}).attr || "int"); }
   var SOCKET_ATTR = { r: "str", g: "dex", b: "int" };
   function gemFits(gem, colour) { return colour === "w" || SOCKET_ATTR[colour] === gemAttr(gem); }
-  function maxAffixes(rarity) { return rarity === 1 ? 1 : (rarity === 2 ? 3 : 0); }
+  function maxAffixes(rarity) { return rarity === 1 ? 1 : (rarity === 2 || rarity === 4 ? 3 : 0); }
+  // (1.14.179) Items.later_make, best_line and unique_rolls_of: a unique or a set's piece found long after its own level
+  var OWN_TIME = 4, WHOLE = ["minion_count"];
+  function foundLate(own, ilvl) { return ilvl > (own || 1) + OWN_TIME; }
+  function laterMake(baseId, ilvl) {
+    var own = IDX.bases[baseId] || {}, best = baseId, top = Number(own.level || 1), tg = JSON.stringify(own.tags || []);
+    D.bases.forEach(function (b) {
+      if (Number(b.level || 1) <= top || b.level > ilvl || (b["class"] || "") !== (own["class"] || "") || JSON.stringify(b.tags || []) !== tg) return;
+      if (!(own.implicit || []).every(function (m) { return (b.implicit || []).some(function (o) { return o.stat === m.stat; }); })) return;
+      best = b.id; top = Number(b.level);
+    });
+    return best;
+  }
+  function uniqueLate(u, ilvl) { return foundLate(u.level, ilvl) && u.raid == null && u.quest == null && u.world_boss == null; }
+  function uniqueBase(u, ilvl) { return uniqueLate(u, ilvl) ? laterMake(u.base, ilvl) : u.base; }
+  function pieceBase(st, p, ilvl) { return foundLate(st.level, ilvl) && st.raid == null ? laterMake(p.base, ilvl) : p.base; }
+  function bestLine(md, ilvl) {
+    var best = 0, tg = JSON.stringify(md.tags || []);
+    D.affixes.forEach(function (a) { a.tiers.forEach(function (t) { if (t.ilvl <= ilvl) t.mods.forEach(function (m) {
+      if (m.stat === md.stat && m.kind === md.kind && JSON.stringify(m.tags || []) === tg) best = Math.max(best, (Number(m.min) + Number(m.max)) * 0.5); }); }); });
+    return best;
+  }
+  // the middle of what a unique's line rolls at an item level
+  function uniqueLine(u, i, ilvl) {
+    var md = u.mods[i], v = Number(md.value);
+    return WHOLE.indexOf(md.stat) < 0 && uniqueLate(u, ilvl) ? Math.max(v, bestLine(md, ilvl)) : v;
+  }
+  function wholeLine(md) { return WHOLE.indexOf(md.stat) >= 0; }
   function affixWeight(a, tags) {
     var w = 0, ws = a.weights || {};
     for (var i = 0; i < tags.length; i++) if (ws.hasOwnProperty(tags[i])) { var v = ws[tags[i]] | 0; if (v === 0) return 0; w = Math.max(w, v); }
@@ -411,6 +438,27 @@
     m.value += Number(md.grow || 0) * (level - 1);
     return m;
   }
+  // what a skill lays on whom and how strong it is (SkillResolver.lays, _grow_lays, 1.14.179)
+  function lays(sk, heal, s, tags, by) {
+    var out = [], given = s.mult("buff_effect", tags);
+    function num2(v) { return String(Number(snapped(v, 0.01).toPrecision(14))); }
+    function grown(id, v) { return (IDX.statuses[id] || {}).scale_by_magnitude ? v * by : v; }
+    function laid(who, id, strength) {
+      var sd = IDX.statuses[id] || {};
+      return (sd.mods || []).map(function (md) { var m = fromDict(md, ""); if (sd.scale_by_magnitude) m.value *= strength; return m; })
+        .filter(function (m) { return Math.abs(m.value) >= 0.05; }).map(function (m) { return who + ": " + describe(m); });
+    }
+    if (heal > 0) out.push("Mends " + num2(heal) + "% of each one's life");
+    (sk.self_status || []).forEach(function (a) {
+      if (a.magnitude_from !== "life_pct") out = out.concat(laid("You", a.id, grown(a.id, Number(a.magnitude == null ? 1 : a.magnitude)) * given));
+      else out.push("Ward worth " + roundf(grown(a.id, Number(a.value == null ? 20 : a.value)) * given) + "% of your life");
+    });
+    if (sk.rouse) { var one = laid("You", sk.rouse.id, sk.rouse.each * given); if (one.length) out.push(one[0] + " for each enemy it turns on you (a boss counts as " + sk.rouse.boss + "), up to " + num2(sk.rouse.most * given) + "%"); }
+    (sk.ally_status || []).forEach(function (a) { out = out.concat(laid("You and allies", a.id, grown(a.id, Number(a.magnitude == null ? 1 : a.magnitude)) * given)); });
+    if (sk.kind === "curse") (sk.status || []).forEach(function (a) { out = out.concat(laid("Enemies", a.id, grown(a.id, Number(a.magnitude == null ? 10 : a.magnitude)) * (1 + s.inc("curse_effect", tags) / 100))); });
+    if (sk.aura_status) out = out.concat(laid("You and allies", sk.aura_status, Number(sk.magnitude == null ? 10 : sk.magnitude) * by * s.mult("aura_effect", [])));
+    return out;
+  }
   function runeRatio(s, bs, stat, tags) { return clamp(s.mult(stat, tags) / Math.max(0.01, bs.mult(stat, tags)), 0.2, 5.0); }
   // c: the situation for the planner's own figures ({} for the game's); live: the hero's state for its use speed
   function resolve(ch, sheet, entry, c, live) {
@@ -481,6 +529,8 @@
     var pen = {};
     ["fire", "cold", "lightning", "chaos", "physical"].forEach(function (t) { var p = s.value("pen_" + t, tags); if (p !== 0) pen[t] = p; });
     snap.pen = pen;
+    if (sk.heal_pct != null) snap.heal_pct = Number(sk.heal_pct) + Number(sk.heal_growth || 0) * (level - 1);
+    snap.lays = lays(sk, snap.heal_pct || 0, s, tags, 1 + Number(sk.lays_growth || 0) / 100 * (level - 1));
     snap.shock_least = s.flat("shock_least", tags);
     snap.accuracy = s.value("accuracy", tags);
     snap.on_hit = { life_leech: s.flat("life_leech", tags), mana_leech: s.flat("mana_leech", tags), life_on_hit: s.flat("life_on_hit", tags) };
@@ -609,7 +659,7 @@
 
   var API = { init: init, Stats: Stats, mod: mod, fromDict: fromDict, KIND: KIND, KIND_NAME: KIND_NAME, base: base, itemTags: itemTags, allMods: allMods,
     globalMods: globalMods, affixMods: affixMods, weaponStats: weaponStats, strikes: strikes, craftFits: craftFits, defenseStats: defenseStats, itemDps: itemDps, requirements: requirements,
-    meets: meets, gemAttr: gemAttr, gemFits: gemFits, maxAffixes: maxAffixes, affixOptions: affixOptions, affixWeight: affixWeight, maxSocketsFor: maxSocketsFor,
+    meets: meets, gemAttr: gemAttr, gemFits: gemFits, maxAffixes: maxAffixes, laterMake: laterMake, uniqueLate: uniqueLate, uniqueBase: uniqueBase, pieceBase: pieceBase, uniqueLine: uniqueLine, wholeLine: wholeLine, affixOptions: affixOptions, affixWeight: affixWeight, maxSocketsFor: maxSocketsFor,
     weaponTags: weaponTags, restConds: restConds, moveSpeed: moveSpeed, build: build, socketedSkills: socketedSkills, derived: derived, resolve: resolve, expectedHit: expectedHit, useSpeed: useSpeed,
     describe: describe, describeAll: describeAll, runeMod: runeMod, capitalize: capitalize, canAllocate: canAllocate, canRefund: canRefund, mended: mended, pathTo: pathTo,
     supportApplies: supportApplies, hasPart: hasPart, gemLevelReq: gemLevelReq, snapped: snapped, roundf: roundf, idx: function () { return IDX; }, data: function () { return D; } };
