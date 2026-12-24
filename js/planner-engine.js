@@ -130,6 +130,14 @@
   }
   // whether blows or bolts are struck with it: nothing is with a wand (Items.strikes, 1.14.168)
   function strikes(item) { var b = base(item); return !!b.phys && String(b.class || "") !== "wand"; }
+  // (1.14.175) CharacterSheet.two_blades, Combatant.PARRY: a weapon that strikes by hand in each hand turns part of a flurry
+  var PARRY = 30;
+  function twoBlades(ch) {
+    return ["main_hand", "off_hand"].every(function (slot) {
+      var it = (ch.equipment || {})[slot];
+      return !!it && !!it.base && strikes(it) && (base(it).tags || []).indexOf("crossbow") < 0;
+    });
+  }
   // two weapons strike by turns: the mean of the two (SkillResolver.both, 1.14.168)
   var TWO_WEAPONS = 0.85;
   function both(a, b) {
@@ -318,7 +326,7 @@
     var life = Math.max(1, st.value("life", [], c)), mana = Math.max(0, st.value("mana", [], c)), ward = Math.max(0, st.value("ward", [], c));
     live = live || restConds(ward);
     var d = { life: life, mana: mana, ward: ward, armor: st.value("armor", [], c), evasion: st.value("evasion", [], c),
-      block: st.flat("block", [], c), spell_block: st.flat("spell_block", [], c), dodge: st.flat("dodge", [], c), phys_reduction: st.flat("phys_reduction", [], c),
+      block: st.flat("block", [], c), spell_block: st.flat("spell_block", [], c), dodge: st.flat("dodge", [], c), parry: twoBlades(ch) ? PARRY : 0, phys_reduction: st.flat("phys_reduction", [], c),
       move_speed: moveSpeed(st, live), attack_speed: st.mult("attack_speed", [], c) * 100 - 100, cast_speed: st.mult("cast_speed", [], c) * 100 - 100,
       crit_multi: critMulti(st, [], c), life_regen: st.value("life_regen", [], c) + life * st.value("life_regen_pct", [], c) / 100,
       mana_regen: mana * 0.03 * st.mult("mana_regen", [], live) + st.flat("mana_regen_flat"),
@@ -458,7 +466,8 @@
       pierce: (sk.pierce || 0) + trunc(s.value("pierce", tags)), chain: (sk.chain || 0) + trunc(s.value("chain", tags)),
       repeat: (sk.repeat == null ? 1 : sk.repeat) + trunc(s.value("repeat", tags)),
       repeat_full: (sk.repeat == null ? 1 : sk.repeat) + trunc(bs.value("repeat", tags)), repeat_pct: repeatPct,
-      area_mult: Math.sqrt(Math.max(0.1, s.mult("area", tags))), stats: s };
+      area_mult: Math.sqrt(Math.max(0.1, s.mult("area", tags))), stats: s,
+      stun_mult: s.mult("stun_bonus", tags), ailment_duration: s.mult("ailment_duration", tags) };
     if (sk.radius != null) snap.radius = sk.radius * snap.area_mult;
     if (sk.duration != null) snap.duration = sk.duration * s.mult("duration", tags);
     var ail = {};

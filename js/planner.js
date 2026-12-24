@@ -1033,6 +1033,10 @@
       if (sk.pulse && sk.pulse.interval) rows.push(["Zaps", "every enemy within " + num1(sk.pulse.radius * s.area_mult) + " m, every " + num2(sk.pulse.interval) + " s"]);
       if (sk.explode_pct) rows.push(["Bursts", "for " + num(sk.explode_pct) + "% of its damage"]);
       if (sk.payload_projectiles) rows.push(["Bolts as it bursts", sk.payload_projectiles + Math.max(0, s.count - 1)]);
+      if (sk.line_more) rows.push(["Each enemy passed", num(sk.line_more) + "% more damage, to " + num(sk.line_more * 4) + "%"]);
+      if (sk.trample) rows.push(["Strikes", "everyone in your way, and stuns for " + num2(sk.status[0].duration * s.stun_mult) + " s"]);
+      if (sk.chill_burst) rows.push(["Slows", "everyone within " + num1(sk.chill_burst.radius * s.area_mult) + " m by " + num(sk.chill_burst.magnitude) + "% for " + num1(sk.chill_burst.duration * s.ailment_duration) + " s"]);
+      if (sk.frozen_more) rows.push(["Frozen enemies", num(sk.frozen_more) + "% more damage"]);
       if (sk.low_life_more) rows.push(["Enemies under 35% life", num(sk.low_life_more) + "% more damage"]);
       if (sk.block_more) rows.push(["From your block", "1% more damage for each 1%"]);
       if (sk.heal_per_hit_pct) rows.push(["Mends", num1(sk.heal_per_hit_pct) + "% of your life for each enemy hit"]);
@@ -1151,6 +1155,7 @@
       row("armor", "Armour", num), row("evasion", "Evasion", num), row("ward", "Ward", num),
       row("block", "Block", function (v) { return pct(Math.min(75, v)); }), row("spell_block", "Spell block", function (v) { return pct(Math.min(75, v)); }),
       row("dodge", "Dodge", function (v) { return pct(Math.min(75, v)); }),
+      row("parry", "Parry", function (v) { return pct(Math.min(75, v)); }),
       row("life_regen", "Life regeneration", function (v) { return num1(v) + "/s"; }), row("mana_regen", "Mana regeneration", function (v) { return num1(v) + "/s"; })], ctx));
     card.appendChild(section("offence", "Offence", [
       row("attack_speed", "Attack speed", signed), row("cast_speed", "Cast speed", signed), row("accuracy", "Accuracy", num),
