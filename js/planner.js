@@ -10,7 +10,7 @@
   var COLOUR_NAME = { r: "red (Strength)", g: "green (Dexterity)", b: "blue (Intelligence)", w: "white (any)" };
   var ATTR_COLOUR = { str: "r", dex: "g", int: "b" };
   var SITUATIONS = [["full_life", "On full life"], ["low_life", "On low life"], ["moving", "Moving"], ["stationary", "Standing still"], ["killed_recently", "Killed recently"],
-    ["crit_recently", "Crit recently"], ["damaged_recently", "Hit recently"], ["has_ward", "Has ward"], ["has_fervor", "Has a fervor charge"], ["full_mana", "On full mana"]];
+    ["crit_recently", "Crit recently"], ["damaged_recently", "Hit recently"], ["has_ward", "Has ward"], ["has_fervor", "Has a fervor charge"], ["full_mana", "On full mana"], ["has_aura", "An aura is on you"], ["enemy_cursed", "The enemy is cursed"]];
   var MAX_ILVL = 80, QUEST_POINTS = 44, SPEC_POINTS = 4;
   var S = null;          // the build being planned
   var tab = "gear", openSlot = "main_hand", selNode = -1, hoverPath = [], search = "", view = null, msgTimer = 0;
@@ -99,13 +99,13 @@
     return { id: "planner", class: S.cls, ancestry: S.anc, level: S.level, bonus_points: S.qp, passives: S.passives, spec: S.trial ? S.spec : "",
       spec_nodes: S.trial ? S.specNodes : [], spec_points: S.trial ? SPEC_POINTS : 0, equipment: S.eq };
   }
-  function situation() { var c = {}; for (var k in S.cond) if (S.cond[k]) c[k] = true; return c; }
+  function situation() { var c = {}; for (var k in S.cond) if (S.cond[k]) c[k] = true; if (c.stationary) c.settled = true; return c; }
   function hasSituation() { return Object.keys(situation()).length > 0; }
   function liveConds(sheet) {
     var live = E.restConds(Math.max(0, sheet.stats.value("ward")));
     var c = situation();
     if (c.low_life) live.full_life = false;
-    if (c.moving) live.stationary = false;
+    if (c.moving) live.stationary = live.settled = false;
     for (var k in c) live[k] = true;
     if (c.has_fervor) live._fervor = 1;
     return live;
@@ -1045,7 +1045,8 @@
       else if (s.radius) rows.push(["Radius", num1(s.radius) + " m"]);
       if (s.duration) rows.push(["Duration", num2(s.duration) + " s"]);
       Object.keys(s.ailments).forEach(function (a) { if (s.ailments[a] > 0) rows.push([cap(a) + " chance", num1(Math.min(100, s.ailments[a])) + "%"]); });
-      Object.keys(s.pen).forEach(function (t) { rows.push([cap(t) + " penetration", num1(s.pen[t]) + "%"]); });
+      Object.keys(s.pen).forEach(function (t) { rows.push(t === "physical" ? ["Enemy armour ignored", num1(Math.min(75, s.pen[t])) + "%"] : [cap(t) + " penetration", num1(s.pen[t]) + "%"]); });
+      if (s.shock_least > 5 && s.tags.indexOf("lightning") >= 0) rows.push(["Shocks", "at least " + num1(Math.min(40, s.shock_least)) + "% more damage taken"]);
       if (s.on_hit.life_leech > 0) rows.push(["Life leech", num1(s.on_hit.life_leech) + "% of damage"]);
       if (s.on_hit.mana_leech > 0) rows.push(["Mana leech", num1(s.on_hit.mana_leech) + "% of damage"]);
       if (s.on_hit.life_on_hit > 0) rows.push(["Life on hit", num(s.on_hit.life_on_hit)]);
