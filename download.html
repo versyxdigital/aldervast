@@ -126,7 +126,7 @@ WantedBy=multi-user.target</code></pre>
     <ol>
       <li>Everyone plays the same version as the server (now 1.14.148).</li>
       <li>Main menu &gt; <b>Join a Server</b>. Address: the VPS address, or a domain name pointed at it. Port: 24650. Once they have played on it, it stays in their <b>Browse servers</b> list.</li>
-      <li>Account: 3 to 20 letters, digits or underscores; password: at least 4 characters. The first time, tick <b>Create this account if it doesn't exist</b>.</li>
+      <li>Account: 3 to 20 letters, digits or underscores; password: at least 4 characters. The first time, tick <b>Create this account if it doesn't exist</b> (since 1.14.177 <b>New here: make this account</b>, with the password typed twice).</li>
     </ol>
     <p>Characters on a server are separate from Single Player ones. Anyone who knows the address can make an account, and the connection is not encrypted, so pick a password you use nowhere else. Logging in to the same account from a second PC drops the first.</p>
     <h3 id="vps-admins">5. Admins and test commands</h3>
@@ -156,7 +156,7 @@ chmod +x ~/update-aldervast-server</code></pre>
     <p>To restore one, stop the server, move <code>/home/aldervast/data</code> aside, unpack the archive with <code>sudo tar -xzf ARCHIVE -C /home/aldervast</code>, run <code>sudo chown -R aldervast:aldervast /home/aldervast/data</code> and start it again.</p>
     <h3 id="vps-trouble">8. If something goes wrong</h3>
     <div class="table-wrap"><table><thead><tr><th>You see</th><th>Likely cause and fix</th></tr></thead><tbody>
-      <tr><td>Friends get "Could not reach VPS_IP:24650"</td><td>The port is closed. Check <code>sudo ufw status</code> shows <code>24650/udp ALLOW</code>, the provider's firewall has a UDP rule, and the server is running.</td></tr>
+      <tr><td>Friends get "Could not reach VPS_IP:24650" (since 1.14.177, "VPS_IP does not answer")</td><td>The port is closed. Check <code>sudo ufw status</code> shows <code>24650/udp ALLOW</code>, the provider's firewall has a UDP rule, and the server is running.</td></tr>
       <tr><td>"Version mismatch: please update your client."</td><td>That player's game is a different version from the server.</td></tr>
       <tr><td><code>Exec format error</code></td><td>An ARM VPS: you need an x86_64 (Intel or AMD) plan.</td></tr>
       <tr><td>The log says it could not listen</td><td>Something else, often a second copy of the server, has port 24650. Stop the service and check <code>sudo lsof -i UDP:24650</code>.</td></tr>
@@ -172,7 +172,7 @@ chmod +x ~/update-aldervast-server</code></pre>
     <div class="cols">
       <div>
         <a class="brand" href="index.html"><i class="mark" aria-hidden="true"></i><span>ALDERVAST</span></a>
-        <p class="mt">An original fantasy online role-playing game, built in Godot 4.7. Current release 1.14.176. All names, places and stories here belong to Aldervast; no content comes from any other game.</p>
+        <p class="mt">An original fantasy online role-playing game, built in Godot 4.7. Current release 1.14.177. All names, places and stories here belong to Aldervast; no content comes from any other game.</p>
       </div>
       <div><h4>Explore</h4><ul><li><a href="world.html">The World</a></li><li><a href="heroes.html">Heroes</a></li><li><a href="play.html">How it plays</a></li><li><a href="gallery.html">Gallery</a></li><li><a href="download.html">Download</a></li><li><a href="servers.html">Online servers</a></li><li><a href="planner.html">Build planner</a></li></ul></div>
       <div><h4>Wiki</h4><ul><li><a href="wiki/index.html">All topics</a></li><li><a href="wiki/regions.html">Regions</a></li><li><a href="wiki/skills.html">Skills</a></li><li><a href="wiki/bosses.html">Bosses</a></li></ul></div>
