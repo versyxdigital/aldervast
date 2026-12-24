@@ -403,6 +403,14 @@
     }
     return !(sup.excludes || []).some(function (ex) { return tags.indexOf(ex) >= 0 || skill.kind === ex || skill[ex] === true; });
   }
+  // one line of a rune's at the rune's level (SkillResolver.rune_mod, 1.14.178)
+  function runeMod(sup, md, level) {
+    var m = fromDict(md, "support:" + sup.id);
+    if (sup.level_scale_added && m.stat.indexOf("added_") === 0) m.value *= 1 + 0.18 * (level - 1);
+    else if (m.kind === 2 && m.value > 0) m.value += 0.5 * (level - 1);
+    m.value += Number(md.grow || 0) * (level - 1);
+    return m;
+  }
   function runeRatio(s, bs, stat, tags) { return clamp(s.mult(stat, tags) / Math.max(0.01, bs.mult(stat, tags)), 0.2, 5.0); }
   // c: the situation for the planner's own figures ({} for the game's); live: the hero's state for its use speed
   function resolve(ch, sheet, entry, c, live) {
@@ -422,10 +430,7 @@
       costMult *= Number(sup.cost_mult == null ? 1 : sup.cost_mult);
       var slvl = sg.level || 1;
       (sup.mods || []).forEach(function (md) {
-        var m = fromDict(md, "support:" + sup.id);
-        if (sup.level_scale_added && m.stat.indexOf("added_") === 0) m.value *= 1 + 0.18 * (slvl - 1);
-        else if (m.kind === 2 && m.value > 0) m.value += 0.5 * (slvl - 1);
-        s.add(m);
+        s.add(runeMod(sup, md, slvl));
       });
       if (sup.transform) transform = String(sup.transform);
       if (sup.repeat_pct != null) repeatPct = Number(sup.repeat_pct);
@@ -606,7 +611,7 @@
     globalMods: globalMods, affixMods: affixMods, weaponStats: weaponStats, strikes: strikes, craftFits: craftFits, defenseStats: defenseStats, itemDps: itemDps, requirements: requirements,
     meets: meets, gemAttr: gemAttr, gemFits: gemFits, maxAffixes: maxAffixes, affixOptions: affixOptions, affixWeight: affixWeight, maxSocketsFor: maxSocketsFor,
     weaponTags: weaponTags, restConds: restConds, moveSpeed: moveSpeed, build: build, socketedSkills: socketedSkills, derived: derived, resolve: resolve, expectedHit: expectedHit, useSpeed: useSpeed,
-    describe: describe, describeAll: describeAll, capitalize: capitalize, canAllocate: canAllocate, canRefund: canRefund, mended: mended, pathTo: pathTo,
+    describe: describe, describeAll: describeAll, runeMod: runeMod, capitalize: capitalize, canAllocate: canAllocate, canRefund: canRefund, mended: mended, pathTo: pathTo,
     supportApplies: supportApplies, hasPart: hasPart, gemLevelReq: gemLevelReq, snapped: snapped, roundf: roundf, idx: function () { return IDX; }, data: function () { return D; } };
   if (typeof module !== "undefined" && module.exports) module.exports = API; else root.AVPlan = API;
 })(this);

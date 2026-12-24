@@ -1053,7 +1053,7 @@
       if (s.tags.indexOf("attack") >= 0) rows.push(["Accuracy", num(s.accuracy)]);
       card.appendChild(h("dl", { class: "pl-dl" }, rows.map(function (r) { return [h("dt", null, r[0]), h("dd", null, String(r[1]))]; })));
       var sups = e.supports.map(function (g) { var sp = I.supports[g.gem]; var on = s.supports.indexOf(sp.id) >= 0;
-        return h("li", { class: on ? "" : "off" }, icon("glyph_" + sp.id, "pl-ico sm"), sp.name + " (level " + g.level + ")", on ? null : h("span", { class: "pl-badge" }, "does not support " + s.name)); });
+        return h("li", { class: on ? "" : "off" }, icon("glyph_" + sp.id, "pl-ico sm"), sp.name + " (level " + g.level + ")" + ((sp.mods || []).length ? ": " + E.describeAll(sp.mods.map(function (m) { return E.runeMod(sp, m, g.level); })).join(", ") : ""), on ? null : h("span", { class: "pl-badge" }, "does not support " + s.name)); });
       card.appendChild(h("div", { class: "pl-sups" }, h("h4", null, "Linked runes"), sups.length ? h("ul", null, sups) : h("p", { class: "muted" }, "None. Link support runes in the same socket group.")));
       card.appendChild(h("p", { class: "pl-desc" }, (I.skills[s.id] || {}).desc || ""));
       box.appendChild(card);
